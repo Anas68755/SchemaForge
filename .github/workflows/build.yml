@@ -3,24 +3,49 @@ name: Build SchemaForge Desktop
 on:
   push:
     tags:
-      - 'v*'
-  workflow_dispatch: {}
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
+    timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            target: win
+          - os: macos-latest
+            target: mac
+          - os: ubuntu-latest
+            target: linux
     runs-on: ${{ matrix.os }}
+
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install
-      - run: npx electron-builder --publish=never
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run dist:${{ matrix.target }} -- --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: schemaforge-${{ matrix.os }}
-          path: release/*.{exe,dmg,AppImage,zip,blockmap}
-          if-no-files-found: ignore
+          name: schemaforge-${{ matrix.target }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.AppImage
+            release/*.zip
+            release/*.blockmap
+            release/*.yml
+          if-no-files-found: error
+          retention-days: 30
